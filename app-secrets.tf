@@ -27,6 +27,12 @@ ephemeral "random_password" "say_when_admin_token" {
   special = false
 }
 
+# Signs chore links (HMAC-SHA256). 64 letters and digits.
+ephemeral "random_password" "say_when_link_signing_key" {
+  length  = 64
+  special = false
+}
+
 resource "aws_secretsmanager_secret" "say_when_app_settings" {
   provider = aws.east
 
@@ -50,11 +56,12 @@ resource "aws_secretsmanager_secret_version" "say_when_app_settings" {
   secret_id = aws_secretsmanager_secret.say_when_app_settings.id
 
   secret_string_wo = jsonencode({
-    admin_token = ephemeral.random_password.say_when_admin_token.result
+    admin_token      = ephemeral.random_password.say_when_admin_token.result
+    link_signing_key = ephemeral.random_password.say_when_link_signing_key.result
   })
 
-  # Increment to rotate the token on purpose.
-  secret_string_wo_version = 1
+  # 2: link_signing_key added (Fall #4). Increment to rotate on purpose.
+  secret_string_wo_version = 2
 }
 
 # ------------------------------------------------------------

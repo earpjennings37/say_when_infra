@@ -15,10 +15,12 @@ module "vpc_east" {
     "10.0.1.0/24",
     "10.0.2.0/24"
   ]
-
-  # Allows the Karpenter EC2NodeClass to discover both east subnets.
   public_subnet_tags = {
+    # Allows Karpenter EC2NodeClass discovers both east subnets.
     "karpenter.sh/discovery" = local.eks_east_name
+
+    # AWS Load Balancer Controller may place internet-facing load balancers in these subnets.
+    "kubernetes.io/role/elb" = "1"
   }
 
   enable_nat_gateway = false
