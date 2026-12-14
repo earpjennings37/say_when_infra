@@ -22,3 +22,8 @@ output "hcp_subject_pattern" {
     "*"
   ])
 }
+
+output "hcp_terraform_data_role_arn" {
+  description = "AWS role ARN used by the say_when_data HCP Terraform workspace"
+  value       = aws_iam_role.hcp_terraform_data.arn
+}
