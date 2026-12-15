@@ -86,8 +86,9 @@ resource "aws_iam_role" "data_workspace" {
 # Answers:
 # "What can the role do after HCP Terraform assumes it?"
 #
-# The role can manage only the project's S3, SQS and DynamoDB resources whose
-# names begin with say-when-.
+# The role can manage the project's S3 bucket *settings* (not the objects
+# inside them), plus SQS queues and DynamoDB tables whose names begin with
+# say-when-.
 # =============================================================================
 
 data "aws_iam_policy_document" "data_workspace_permissions" {
@@ -98,10 +99,10 @@ data "aws_iam_policy_document" "data_workspace_permissions" {
     actions = [
       "s3:*"
     ]
-
+    # Bucket-level only. The /* (object) ARN is left out on purpose so this
+    # role can't read or delete uploaded photos.
     resources = [
-      "arn:${data.aws_partition.current.partition}:s3:::say-when-*",
-      "arn:${data.aws_partition.current.partition}:s3:::say-when-*/*"
+      "arn:${data.aws_partition.current.partition}:s3:::say-when-*"
     ]
   }
 

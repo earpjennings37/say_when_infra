@@ -27,3 +27,18 @@ output "hcp_terraform_data_role_arn" {
   description = "AWS role ARN used by the say_when_data HCP Terraform workspace"
   value       = aws_iam_role.data_workspace.arn
 }
+
+output "hcp_data_subject_pattern" {
+  description = "HCP workload identity subject allowed by the data role trust policy"
+
+  value = join(":", [
+    "organization",
+    var.hcp_organization,
+    "project",
+    var.hcp_project,
+    "workspace",
+    var.hcp_data_workspace,
+    "run_phase",
+    "*"
+  ])
+}

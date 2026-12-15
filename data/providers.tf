@@ -7,7 +7,7 @@ provider "aws" {
       Environment = var.environment
       ManagedBy   = "Terraform"
       Workspace   = "say_when_data"
-      Blog        = "Blog-5"
+      Series      = "Fall Cleaning"
     }
   }
 }
