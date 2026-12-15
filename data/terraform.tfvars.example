@@ -1,0 +1,24 @@
+# ---------------------------------------------------------------------------
+# REPLACE THESE VALUES
+# ---------------------------------------------------------------------------
+
+# Must be globally unique across all AWS accounts.
+photo_bucket_name = "REPLACE_ME_GLOBALLY_UNIQUE_SAY_WHEN_BUCKET"
+
+# Use the exact origin serving the upload page.
+# Include the scheme but no trailing slash or path.
+allowed_cors_origins = [
+  "https://REPLACE_ME_APPLICATION_DOMAIN"
+]
+
+# ---------------------------------------------------------------------------
+# OPTIONAL OVERRIDES
+# ---------------------------------------------------------------------------
+
+aws_region            = "us-east-1"
+environment           = "homelab"
+photo_object_prefix   = "photos/"
+photo_expiration_days = 30
+
+queue_name             = "say-when-photo-events"
+dead_letter_queue_name = "say-when-photo-events-dlq"
