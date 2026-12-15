@@ -21,3 +21,9 @@ variable "hcp_workspace" {
   type        = string
   default     = "say_when_infra"
 }
+
+variable "hcp_data_workspace" {
+  description = "HCP Terraform workspace allowed to assume the data role"
+  type        = string
+  default     = "say_when_data"
+}
