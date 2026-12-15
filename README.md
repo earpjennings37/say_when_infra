@@ -48,6 +48,11 @@ flowchart TD
     BH -.-> HCP
     BG -.-> AppECR["ECR<br/>say-when-app (signed images)"]
     BD -.-> NLB
+
+    subgraph Data["say_when_data workspace (own state, survives rebuilds)"]
+        DS3["S3 photos bucket<br/>private, 30-day expiry"] --> DSQS["SQS photo events<br/>+ DLQ"]
+    end
+    BH -.-> Data
 ```
 
 **Who owns what:** Terraform owns the AWS resources, the first Argo CD install and the AWS Load Balancer Controller (its chart needs the VPC ID, which changes every rebuild). Everything else in the cluster (monitoring, security tools, Karpenter controller, External Secrets, ExternalDNS, Envoy Gateway, Rollouts) is owned by GitOps. The NLB itself is created by the Load Balancer Controller, so Terraform doesn't know about it (see [Destroy](#destroy)).
@@ -72,6 +77,7 @@ flowchart TD
 | AI | IRSA role that lets K8sGPT call Amazon Bedrock (`amazon.nova-lite-v1:0`) | `k8sgpt-iam.tf` |
 | Images | ECR repo for a custom ARM64 Popeye image | `ecr-popeye.tf` |
 | DNS + TLS | Route 53 hosted zone `cleanup.im-your-huckleberry.com` (delegated from the parent domain with 4 NS records) and a DNS-validated ACM certificate for it and `*.cleanup...`. Separate state, applied once, survives rebuilds. | `bootstrap/dns/` |
+| Photo uploads | Private S3 bucket for chore photos (Block Public Access, SSE, HTTPS-only policy, CORS `POST` from the app's origin only, `photos/` expires after 30 days) and an SQS queue that gets an S3 `ObjectCreated` event per upload, with a dead-letter queue after 3 failed receives. Runs in its **own HCP workspace** (`say_when_data`) with a least-privilege role that can manage bucket settings but **can't read the photos**. Survives cluster rebuilds. | `data/` |
 | App CI | GitHub Actions OIDC provider, a push role locked to `say_when_app` on `main`, and the `say-when-app` ECR repo (scan on push, untagged images expire after 14 days). Separate state, applied once. | `bootstrap/github-actions/` |
 | GitOps | Argo CD Helm chart `10.18.2` (Argo CD v3.6.2) plus the `bootstrap-root` Application. The repo server gets a 1Gi memory limit, since it was OOMKilled rendering ~30 Helm charts. | `argocd.tf`, `bootstrap.tf`, `helm-charts/argocd/` |
 | Optional west | A second VPC, cluster and Argo CD in another region, off by default (`enable_west = false`) | `vpc.tf`, `eks.tf`, `argocd.tf` |
@@ -98,6 +104,7 @@ No static AWS keys anywhere. Pods get short-lived credentials one of two ways (G
 ├── bootstrap/hcp-terraform/   # One-time: OIDC provider + IAM role for HCP Terraform
 ├── bootstrap/github-actions/  # One-time: GitHub OIDC role + say-when-app ECR repo
 ├── bootstrap/dns/             # One-time: Route 53 zone + ACM certificate for the app
+├── data/                      # Own HCP workspace (say_when_data): photo bucket + SQS queue/DLQ
 ├── policies/                  # Official AWS Load Balancer Controller IAM policy
 ├── helm-charts/argocd/        # Argo CD Helm values
 ├── images/popeye/             # Dockerfile for the ARM64 Popeye image
@@ -178,6 +185,36 @@ terraform output certificate_arn   # goes in the EnvoyProxy annotation in say_wh
 The apply waits until the certificate is issued, which only happens once the NS delegation is in place. The zone has `force_destroy = false`, so it can't be deleted by accident.
 
 > Apply this **before** the main workspace too: `external-dns.tf` looks the zone up by name.
+
+### 1d. One-time: the data workspace
+
+`data/` holds long-lived data (the photo bucket and its event queues) in a **second HCP workspace**, `say_when_data`, so a cluster destroy never touches it. It has its own AWS role, created by `bootstrap/hcp-terraform` alongside the main one. That role can only manage `say-when-*` S3 buckets (settings, not objects), SQS queues and DynamoDB tables, instead of `AdministratorAccess`.
+
+```bash
+cd bootstrap/hcp-terraform
+terraform output hcp_terraform_data_role_arn
+terraform output hcp_data_subject_pattern     # the only workspace allowed to assume it
+```
+
+Create the `say_when_data` workspace in the same project, connected to this repo, with **Terraform Working Directory** set to `data`. Then set:
+
+| Variable | Kind | Value |
+| --- | --- | --- |
+| `TFC_AWS_PROVIDER_AUTH` | env | `true` |
+| `TFC_AWS_RUN_ROLE_ARN` | env | the `hcp_terraform_data_role_arn` output |
+| `photo_bucket_name` | terraform | globally unique, must start with `say-when-` |
+| `allowed_cors_origins` | terraform (HCL) | `["https://cleanup.im-your-huckleberry.com"]` |
+
+`data/terraform.tfvars.example` lists the optional overrides.
+
+**Trigger patterns.** Both workspaces watch the same repo, so each one is set to run only when its own files change (**Settings → Version Control → "Only trigger runs when files in specified paths change"**):
+
+| Workspace | Patterns |
+| --- | --- |
+| `say_when_infra` | `/*.tf`, `/.terraform.lock.hcl`, `/helm-charts/**/*`, `/policies/**/*` |
+| `say_when_data` | `/data/**/*` |
+
+README and `bootstrap/` changes trigger neither one.
 
 ### 2. Set the workspace variables
 
@@ -327,6 +364,8 @@ aws ec2 describe-volumes --region us-east-1 \
 Leftover EBS volumes from deleted PVCs, ECR images and S3 data can outlive the cluster. Clean them up if you don't need them.
 
 `bootstrap/github-actions` and `bootstrap/dns` are **not** destroyed with the cluster, on purpose: the `say-when-app` images and signatures stay in ECR (untagged ones expire after 14 days), and the DNS zone and certificate stay put so the NS delegation keeps working. ExternalDNS (`policy: sync`) removes the app's record when the route goes away; if it's torn down first, the record may linger until the next rebuild overwrites it.
+
+The `say_when_data` workspace isn't destroyed with the cluster either; photos expire on their own after 30 days. To remove it for good, empty the bucket first (it has `force_destroy = false`, and the data role can't delete objects), then queue a destroy plan in that workspace.
 
 ## Troubleshooting
 
