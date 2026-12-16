@@ -96,3 +96,17 @@ variable "eks_admin_principal_arn" {
     error_message = "eks_admin_principal_arn must be a valid IAM role ARN."
   }
 }
+
+############################################
+# S3 Bucket - Photos CONFIGURATION
+############################################
+
+variable "photo_bucket_name" {
+  description = "Name of the photo bucket created by the say_when_data workspace"
+  type        = string
+
+  validation {
+    condition     = startswith(var.photo_bucket_name, "say-when-")
+    error_message = "The photo bucket name must begin with say-when-."
+  }
+}
