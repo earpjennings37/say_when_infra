@@ -179,3 +179,17 @@ output "say_when_app_settings_secret_name" {
   description = "Secrets Manager secret synced into the say-when namespace"
   value       = aws_secretsmanager_secret.say_when_app_settings.name
 }
+
+###################################
+# S3 Bucket - Photos/say_when_app
+###################################
+
+output "say_when_app_role_arn" {
+  description = "Pod Identity role used by the say-when app to sign photo uploads"
+  value       = aws_iam_role.say_when_app.arn
+}
+
+output "photo_bucket_name" {
+  description = "Photo bucket the app signs uploads for (set as PHOTO_BUCKET in gitops)"
+  value       = data.aws_s3_bucket.photos.bucket
+}
