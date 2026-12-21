@@ -67,3 +67,14 @@ variable "dead_letter_queue_name" {
   type        = string
   default     = "say-when-photo-events-dlq"
 }
+
+variable "results_table_name" {
+  description = "Name of the DynamoDB table holding chore photo verdicts"
+  type        = string
+  default     = "say-when-chore-results"
+
+  validation {
+    condition     = startswith(var.results_table_name, "say-when-")
+    error_message = "The table name must begin with say-when- (the data role is scoped to say-when-*)."
+  }
+}
