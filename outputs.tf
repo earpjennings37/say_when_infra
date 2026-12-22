@@ -193,3 +193,27 @@ output "photo_bucket_name" {
   description = "Photo bucket the app signs uploads for (set as PHOTO_BUCKET in gitops)"
   value       = data.aws_s3_bucket.photos.bucket
 }
+
+###################################
+# Photo checker (Fall #6)
+###################################
+
+output "say_when_checker_role_arn" {
+  description = "Pod Identity role used by the say-when checker"
+  value       = aws_iam_role.say_when_checker.arn
+}
+
+output "photo_events_queue_url" {
+  description = "Queue the checker reads (set as PHOTO_EVENTS_QUEUE_URL in gitops)"
+  value       = data.aws_sqs_queue.photo_events.url
+}
+
+output "results_table_name" {
+  description = "Verdicts table (set as RESULTS_TABLE in gitops)"
+  value       = data.aws_dynamodb_table.chore_results.name
+}
+
+output "dynamodb_prefix_list_cidrs" {
+  description = "DynamoDB CIDRs routed by the gateway endpoint (allowed in the say-when NetworkPolicy)"
+  value       = sort(data.aws_ec2_managed_prefix_list.dynamodb_east.entries[*].cidr)
+}

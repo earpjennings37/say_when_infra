@@ -171,3 +171,34 @@ resource "aws_eks_pod_identity_association" "say_when_app" {
     aws_iam_role_policy.say_when_app_photos
   ]
 }
+
+# =============================================================================
+# 6. READ ONE VERDICT (Fall #6)
+#
+# Answers:
+# "What else may the app do?"
+#
+# GetItem on the verdicts table, so the upload page can show PASS / FAIL.
+# Read-only and one item at a time: no Query, Scan, PutItem or DeleteItem.
+# Its own inline policy, so s3-put-photos-only keeps meaning exactly that.
+# The table lookup is in checker-photos.tf.
+# =============================================================================
+
+data "aws_iam_policy_document" "say_when_app_verdicts" {
+  provider = aws.east
+
+  statement {
+    sid       = "ReadOneVerdict"
+    effect    = "Allow"
+    actions   = ["dynamodb:GetItem"]
+    resources = [data.aws_dynamodb_table.chore_results.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "say_when_app_verdicts" {
+  provider = aws.east
+
+  name   = "dynamodb-get-verdicts"
+  role   = aws_iam_role.say_when_app.id
+  policy = data.aws_iam_policy_document.say_when_app_verdicts.json
+}

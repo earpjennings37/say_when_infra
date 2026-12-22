@@ -110,3 +110,19 @@ variable "photo_bucket_name" {
     error_message = "The photo bucket name must begin with say-when-."
   }
 }
+
+############################################
+# Photo checker (Fall #6)
+############################################
+
+variable "photo_events_queue_name" {
+  description = "SQS queue (say_when_data) that receives S3 photo events"
+  type        = string
+  default     = "say-when-photo-events"
+}
+
+variable "results_table_name" {
+  description = "DynamoDB table (say_when_data) holding chore verdicts"
+  type        = string
+  default     = "say-when-chore-results"
+}
